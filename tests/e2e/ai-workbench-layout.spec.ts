@@ -74,8 +74,17 @@ test('mobile dark content editing uses local code and table scrolling while pane
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/ai/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const rules = page.locator('.workspace-help');
+  await expect(rules).toHaveJSProperty('open', false);
+  await rules.locator('summary').focus(); await page.keyboard.press('Enter');
+  await expect(rules).toHaveJSProperty('open', true);
+  await expect(rules).toContainText('发布前须核对版权、授权并移除敏感工程信息');
+  await page.keyboard.press('Enter'); await expect(rules).toHaveJSProperty('open', false);
+  await expect(page.locator('[data-tab="chat"]')).toHaveAttribute('aria-pressed', 'true');
   for (const panel of ['organize', 'review', 'datasets', 'content']) {
     await page.locator(`[data-tab="${panel}"]`).click(); await expect(page.locator(`[data-panel="${panel}"]`)).toBeVisible(); await noPageOverflow(page);
+    await expect(page.locator(`[data-tab="${panel}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-tab][aria-pressed="true"]')).toHaveCount(1);
   }
   await page.locator('[data-content-kp]').first().click(); await expect(page.locator('[data-content-editor-form]')).toBeVisible();
   await page.locator('[data-content-edit-body]').fill(`# 合成编辑内容\n\n${longLink}`);

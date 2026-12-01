@@ -25,8 +25,8 @@ async function downloadText(download: Download): Promise<string> {
 test('status downloads expose the same real build snapshot, with all 25 human reviews still unfilled', async ({ page }) => {
   await page.goto(`/content-status/?private=${PRIVATE_QUERY}&id=record-private`);
   await expect(page.locator('.project-case-card')).toHaveCount(25);
-  const jsonLink = page.getByRole('link', { name: '下载版本与文件指纹 JSON ↓' });
-  const markdownLink = page.getByRole('link', { name: '下载人工审核清单 Markdown ↓' });
+  const jsonLink = page.getByRole('link', { name: '文件指纹 JSON' });
+  const markdownLink = page.getByRole('link', { name: '审核清单 Markdown' });
   await expect(jsonLink).toHaveAttribute('href', JSON_PATH);
   await expect(markdownLink).toHaveAttribute('href', MD_PATH);
   const jsonDownload = page.waitForEvent('download'); await jsonLink.click();

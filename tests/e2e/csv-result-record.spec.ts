@@ -57,6 +57,7 @@ test('anonymous preview, rejected replacement and explicit new draft keep claims
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#study-result-apply').click();
   await expect(page.locator('#study-title')).toHaveValue(/CSV 结果归档/);
+  await expect(page.locator('#study-result-badge')).toBeVisible();
   await expect(page.locator('#study-save-state')).toContainText('未保存');
   await expect(page.locator('[name="learningStatus"]')).toHaveValue('not-started');
   await expect(page.locator('[name="reviewStatus"]')).toHaveValue('draft');

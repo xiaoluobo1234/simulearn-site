@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "project": {
+    "name": "simulearn-site",
+    "productType": null,
+    "stack": [
+      "astro"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/styles/global.css"
+    ],
+    "components": [
+      "src/layouts/BaseLayout.astro",
+      "src/components/Header.astro"
+    ],
+    "assets": [
+      "public/images"
+    ],
+    "instructions": [
+      "AGENTS.md"
+    ]
+  },
+  "design": {
+    "colorMode": "light-and-dark",
+    "colors": {
+      "primary": "#10283d",
+      "primaryDeep": "#071723",
+      "accent": "#0c8f87",
+      "surface": "#ffffff",
+      "text": "#1a2c3a",
+      "darkSurface": "#151b23",
+      "darkAccent": "#3dd6c6"
+    },
+    "typography": {},
+    "spacing": {},
+    "radius": {},
+    "shadows": {},
+    "motion": {},
+    "density": "compact workspaces with readable learning content"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [
+      "Astro components",
+      "native details/summary",
+      "labelled text buttons with decorative icons"
+    ],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [
+      "Preserve the tutorial module brand and existing global theme contract",
+      "Keep publication review, data scope and destructive-action facts at the relevant action",
+      "Preserve keyboard focus, visible field labels and mobile layouts"
+    ],
+    "avoid": [
+      "Repeated instructions already conveyed by controls",
+      "Implementation stack details in product flows",
+      "New frontend framework dependencies"
+    ]
+  },
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "decision": "Use concise labels and clear primary actions; disclose secondary rules and import tools on demand.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "On mobile, use a compact workbench title bar and collapse settled empty libraries; keep search feedback, errors and keyboard access available. Preserve the desktop layout.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Put mobile result import and backup restoration behind More actions in the editor status row, while keeping the desktop entry points and file preview behavior.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "On mobile, keep problem, attempts and output ahead of optional record type, project and learning date, using a collapsed Supplement section. Reuse the same form controls and restore their desktop positions.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Limit the mobile primary record fields to problem, attempts and output. Keep uncertainties and evidence with the existing supplemental metadata, preserving the field values and original desktop order.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Collapse original records and Markdown drafts by default on mobile records. Preserve the same controls and export values, keep AI feedback visible while closed, and reveal the draft after explicit AI application. Desktop, sources and notes retain their expanded editors.",
+      "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Collapse mobile learning, review and visibility status controls by default to bring save and export actions forward. Reuse the original form fields and existing save, publication confirmation and export behavior; keep desktop statuses expanded.",
+      "source": "User request in current chat"
+    }
+  ],
+  "evidence": [
+    {
+      "fact": "project.instructions",
+      "source": "AGENTS.md"
+    },
+    {
+      "fact": "project.stack:astro",
+      "source": "package.json"
+    }
+  ],
+  "generatedAt": "2026-12-01T20:21:28.792Z"
+}

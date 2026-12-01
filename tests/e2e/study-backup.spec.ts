@@ -93,6 +93,7 @@ test('reference snapshots remain unbound even when the current account has the s
   await expect(page.locator('#study-backup-reference-titles a')).toHaveCount(0);
   await page.locator('#study-backup-apply').click();
   await expect(page.locator('#study-backup-download-snapshots')).toBeEnabled();
+  await expect(page.locator('#study-backup-badge')).toBeVisible();
   await expect(page.locator('[data-ref="source"]:checked')).toHaveCount(0);
   let out = await exported(page), archive = archiveOf(out);
   expect(out.references).toEqual([]); expect(archive.references).toHaveLength(2); expect(archive.unresolved).toEqual([{ kind: 'note', id: missingId }]);

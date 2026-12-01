@@ -197,9 +197,18 @@ test('build evidence is distinct from human review and correction links carry on
   await provenance.getByRole('link', { name: '查看内容版本与审核索引 →' }).click();
   await expect(page).toHaveURL(/\/content-status\/$/);
   const card = page.locator('.project-case-card').filter({ has: page.locator('a[href="/cases/benchmarks/uniform-bar/"]') });
-  await expect(card).toContainText('linear-static-v1 · 待本人复核');
-  await expect(card.getByRole('link', { name: '针对这一版本报告问题 ↗' })).toHaveAttribute('href', href.href);
-  await expect(page.locator('a[href="/generated/learning-evidence.json"]')).toBeVisible();
+  await expect(card.locator('.review-item-meta code')).toHaveText('linear-static-v1');
+  await expect(card.locator('.review-pending')).toHaveText('待人工审核');
+  await expect(card.locator('.review-pending')).toBeVisible();
+  const indexCorrection = card.getByRole('link', { name: /^报告问题：/ });
+  await expect(indexCorrection).toHaveAttribute('href', href.href);
+  await expect(indexCorrection).toHaveAttribute('target', '_blank');
+  const evidence = page.locator('.review-evidence');
+  const evidenceLink = evidence.getByRole('link', { name: '查看构建参考校验 ↗' });
+  await expect(evidenceLink).toBeHidden();
+  await evidence.getByText('参考校验与纠错规则', { exact: true }).click();
+  await expect(evidenceLink).toBeVisible();
+  await expect(evidenceLink).toHaveAttribute('href', '/generated/learning-evidence.json');
 });
 
 test('unavailable build evidence never becomes a successful reference-run claim', async ({ page }) => {

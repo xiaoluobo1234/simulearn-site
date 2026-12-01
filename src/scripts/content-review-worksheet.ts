@@ -168,6 +168,7 @@ if (form && data) {
   document.querySelector('#review-export-json')?.addEventListener('click', () => exportFile('json'));
   document.querySelector('#review-export-md')?.addEventListener('click', () => exportFile('md'));
   fileInput.addEventListener('change', async () => {
+    document.querySelector<HTMLDetailsElement>('#review-import')?.setAttribute('open', '');
     const file = fileInput.files?.[0]; cancelImport();
     if (!file) { importStatus.textContent = '尚未选择文件。'; return; }
     if (!synchronize()) { importStatus.textContent = '当前输入无效，请先修正再选择回执；编辑内容保持不变。'; return; }
