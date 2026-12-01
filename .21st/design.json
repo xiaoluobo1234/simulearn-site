@@ -86,6 +86,11 @@
       "date": "2026-12-02",
       "decision": "Limit the mobile primary record fields to problem, attempts and output. Keep uncertainties and evidence with the existing supplemental metadata, preserving the field values and original desktop order.",
       "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Collapse original records and Markdown drafts by default on mobile records. Preserve the same controls and export values, keep AI feedback visible while closed, and reveal the draft after explicit AI application. Desktop, sources and notes retain their expanded editors.",
+      "source": "User request in current chat"
     }
   ],
   "evidence": [

@@ -91,9 +91,38 @@ function initWorkbench(app: HTMLElement) {
     }
   }
   mobileLibrary.addEventListener('change', updateSupplementLayout);
+  const bodySection = $('#study-body-section');
+  const bodyToggle = $<HTMLButtonElement>('#study-body-toggle');
+  const bodyContent = $('#study-body-content');
+  let recordBodyExpanded = false;
+  function updateBodyBadge() {
+    const hasContent = ['raw', 'body'].some(key => $<FieldControl>(`[name="field:${key}"]`).value.length > 0);
+    $('#study-body-content-badge').hidden = !mobileLibrary.matches || kind !== 'record' || !hasContent;
+  }
+  function updateBodyLayout() {
+    const collapsible = mobileLibrary.matches && kind === 'record';
+    const expanded = !collapsible || recordBodyExpanded;
+    const focusInside = bodyContent.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === bodyToggle;
+    bodySection.dataset.collapsible = String(collapsible);
+    bodyToggle.hidden = !collapsible;
+    bodyToggle.setAttribute('aria-expanded', String(expanded));
+    $('#study-body-toggle-label').textContent = expanded ? '收起' : '展开';
+    bodyContent.hidden = !expanded;
+    updateBodyBadge();
+    if (!expanded && focusInside) bodyToggle.focus({ preventScroll: true });
+    else if (!collapsible && focusOnToggle) $('#study-body').focus({ preventScroll: true });
+  }
+  bodyToggle.addEventListener('click', () => { recordBodyExpanded = !recordBodyExpanded; updateBodyLayout(); });
+  mobileLibrary.addEventListener('change', updateBodyLayout);
+  $<HTMLDialogElement>('#study-ai-dialog').addEventListener('close', () => {
+    if (bodyContent.hidden) bodyToggle.focus({ preventScroll: true });
+    else if (!aiApplied) $('#study-organize').focus({ preventScroll: true });
+  });
   let versions: Item[] = [];
   let selectedVersion: Item | null = null;
   let aiTarget: string | undefined;
+  let aiApplied = false;
   let aiRevision = -1;
   let aiImportGeneration = -1;
   let editorRevision = 0;
@@ -216,6 +245,7 @@ function initWorkbench(app: HTMLElement) {
     dirty = true;
     $('#study-save-state').textContent = '有未保存的修改';
     $('#study-save-state').classList.add('is-dirty');
+    updateBodyBadge();
     updateSaveLabel();
   }
 
@@ -273,6 +303,7 @@ function initWorkbench(app: HTMLElement) {
     $('[data-references]').hidden = kind === 'source';
     $('[data-note-refs-wrap]').hidden = kind !== 'record';
     $('#study-body-heading').textContent = kind === 'record' ? '原始记录与整理稿' : kind === 'source' ? '资料补充说明' : '知识笔记正文';
+    updateBodyLayout();
     $('#study-kind-label').textContent = `${item.id ? '编辑' : '新建'}${labels[kind]}`;
     $<HTMLInputElement>('#study-title').placeholder = kind === 'record' ? '给这次学习一个具体的标题' : kind === 'source' ? '资料标题与适用版本' : '一个可复用的知识点';
     $('#study-save-state').textContent = item.id ? `已保存 · 修订 ${item.revision}` : '尚未保存';
@@ -711,6 +742,7 @@ function initWorkbench(app: HTMLElement) {
       $('#study-ai-raw').textContent = raw;
       $<HTMLTextAreaElement>('#study-ai-draft').value = data.draft;
       $('#study-ai-status').textContent = '已生成待核验建议。只有点击“应用为私人草稿”才会写入整理稿。';
+      aiApplied = false;
       $<HTMLDialogElement>('#study-ai-dialog').showModal();
     } catch (error) { $('#study-ai-status').textContent = `在线整理未完成：${(error as Error).message} 可复制完整提示词继续手动整理。`; }
     finally { busy = false; $<HTMLButtonElement>('#study-organize').disabled = false; }
@@ -721,7 +753,11 @@ function initWorkbench(app: HTMLElement) {
     (form.elements.namedItem('reviewStatus') as HTMLSelectElement).value = 'draft';
     (form.elements.namedItem('visibility') as HTMLSelectElement).value = 'private';
     markDirty();
+    recordBodyExpanded = true;
+    updateBodyLayout();
+    aiApplied = true;
     $<HTMLDialogElement>('#study-ai-dialog').close();
+    $('#study-body').focus();
     message('建议已应用到编辑器，尚未保存。审核状态为草稿，公开状态为私人；学习状态保持你的选择。');
   });
 

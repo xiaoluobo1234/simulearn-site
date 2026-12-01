@@ -107,7 +107,18 @@ const sourceFields = [
 
             <div data-section="note" hidden><div class="study-section-heading"><div><h2>知识笔记</h2></div></div><label class="study-field">关联项目或知识点<input name="note:project" placeholder="例如：字符串与数值 / CSV 检查器" /></label><label class="study-field">适用版本与条件<textarea name="note:conditions" rows="3" placeholder="未记录" /></label></div>
 
-            <section class="study-body-section"><div class="study-section-heading"><div><h2 id="study-body-heading">原始记录与整理稿</h2></div></div><label class="study-field" data-raw-field>原始记录（可选）<textarea name="field:raw" rows="4" placeholder="粘贴转写、代码片段或日志" maxlength="32000" /></label><div class="study-ai-toolbar" data-ai-tools><button class="study-button study-button--soft" type="button" id="study-organize">✧ 整理为草稿</button><button class="study-text-button" type="button" id="study-copy-prompt">复制整理提示词</button></div><p id="study-ai-status" class="study-muted" role="status"></p><label class="study-field">整理稿 · Markdown<textarea name="field:body" id="study-body" class="study-markdown" rows="9" placeholder="写下你的理解与结论" maxlength="32000" /></label></section>
+            <section class="study-body-section" id="study-body-section">
+              <div class="study-section-heading">
+                <div><h2 id="study-body-heading">原始记录与整理稿</h2></div>
+                <button class="study-body-toggle" id="study-body-toggle" type="button" aria-expanded="true" aria-controls="study-body-content" aria-labelledby="study-body-heading study-body-toggle-label" hidden><span class="study-import-badge" id="study-body-content-badge" hidden>含内容</span><span id="study-body-toggle-label">收起</span><span aria-hidden="true">⌄</span></button>
+              </div>
+              <p id="study-ai-status" class="study-muted" role="status"></p>
+              <div id="study-body-content">
+                <label class="study-field" data-raw-field>原始记录（可选）<textarea name="field:raw" rows="4" placeholder="粘贴转写、代码片段或日志" maxlength="32000" /></label>
+                <div class="study-ai-toolbar" data-ai-tools><button class="study-button study-button--soft" type="button" id="study-organize">✧ 整理为草稿</button><button class="study-text-button" type="button" id="study-copy-prompt">复制整理提示词</button></div>
+                <label class="study-field">整理稿 · Markdown<textarea name="field:body" id="study-body" class="study-markdown" rows="9" placeholder="写下你的理解与结论" maxlength="32000" /></label>
+              </div>
+            </section>
 
             <details class="study-details" data-references><summary>关联资料与笔记</summary><div class="study-details-content study-reference-grid"><div><h3>资料卡</h3><div id="study-source-refs" class="study-ref-list"></div></div><div data-note-refs-wrap><h3>知识笔记</h3><div id="study-note-refs" class="study-ref-list"></div></div></div></details>
 

@@ -93,6 +93,7 @@ test('native keyboard disclosure and desktop round trips preserve the open choic
   await expect(supplement).toBeHidden();
   for (const name of fieldNames) await expect(page.locator(`[name="${name}"]`)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(supplement).toBeVisible();
   await expect(supplement).toHaveJSProperty('open', true);
   await expect(page.locator('[name="field:date"]')).toBeVisible();
   await summary.focus(); await page.keyboard.press('Space');
