@@ -110,7 +110,7 @@ const sourceFields = [
             <section class="study-body-section" id="study-body-section">
               <div class="study-section-heading">
                 <div><h2 id="study-body-heading">原始记录与整理稿</h2></div>
-                <button class="study-body-toggle" id="study-body-toggle" type="button" aria-expanded="true" aria-controls="study-body-content" aria-labelledby="study-body-heading study-body-toggle-label" hidden><span class="study-import-badge" id="study-body-content-badge" hidden>含内容</span><span id="study-body-toggle-label">收起</span><span aria-hidden="true">⌄</span></button>
+                <button class="study-body-toggle study-disclosure-toggle" id="study-body-toggle" type="button" aria-expanded="true" aria-controls="study-body-content" aria-labelledby="study-body-heading study-body-toggle-label" hidden><span class="study-import-badge" id="study-body-content-badge" hidden>含内容</span><span id="study-body-toggle-label">收起</span><span aria-hidden="true">⌄</span></button>
               </div>
               <p id="study-ai-status" class="study-muted" role="status"></p>
               <div id="study-body-content">
@@ -122,7 +122,10 @@ const sourceFields = [
 
             <details class="study-details" data-references><summary>关联资料与笔记</summary><div class="study-details-content study-reference-grid"><div><h3>资料卡</h3><div id="study-source-refs" class="study-ref-list"></div></div><div data-note-refs-wrap><h3>知识笔记</h3><div id="study-note-refs" class="study-ref-list"></div></div></div></details>
 
-            <section class="study-status-section"><div class="study-section-heading"><div><h2>状态</h2></div></div><div class="study-status-grid"><label>个人学习状态<select name="learningStatus"><option value="not-started">未开始</option><option value="introduced">已接触</option><option value="followed">跟随完成</option><option value="explain">能解释</option><option value="independent">能独立修改并复现</option></select></label><label>内容审核状态<select name="reviewStatus"><option value="draft">草稿</option><option value="pending">待复核</option><option value="reviewed">已核对</option></select></label><label>公开状态<select name="visibility"><option value="private">私人</option><option value="pending">待公开</option><option value="public" disabled>已公开（需重新确认公开稿）</option></select></label></div></section>
+            <section class="study-status-section" id="study-status-section">
+              <div class="study-section-heading"><div><h2 id="study-status-heading">状态</h2></div><button class="study-disclosure-toggle" id="study-status-toggle" type="button" aria-expanded="true" aria-controls="study-status-content" aria-labelledby="study-status-heading study-status-toggle-label" hidden><span id="study-status-toggle-label">收起</span><span aria-hidden="true">⌄</span></button></div>
+              <div class="study-status-grid" id="study-status-content"><label>个人学习状态<select name="learningStatus"><option value="not-started">未开始</option><option value="introduced">已接触</option><option value="followed">跟随完成</option><option value="explain">能解释</option><option value="independent">能独立修改并复现</option></select></label><label>内容审核状态<select name="reviewStatus"><option value="draft">草稿</option><option value="pending">待复核</option><option value="reviewed">已核对</option></select></label><label>公开状态<select name="visibility"><option value="private">私人</option><option value="pending">待公开</option><option value="public" disabled>已公开（需重新确认公开稿）</option></select></label></div>
+            </section>
 
             <div class="study-editor-actions"><div><button type="submit" class="study-button study-button--primary" id="study-save">保存草稿</button><button type="button" class="study-button" id="study-publish">预览公开稿</button></div><div><button type="button" class="study-text-button" id="study-history">版本记录</button><button type="button" class="study-text-button" id="study-export">导出 Markdown</button><button type="button" class="study-text-button" id="study-export-json">导出 JSON</button></div></div>
             <p id="study-message" class="study-message" role="status" aria-live="polite"></p>

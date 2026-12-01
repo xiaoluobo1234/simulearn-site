@@ -232,12 +232,14 @@
 }
 /* Keep original notes and AI drafting available without crowding the core fields. */
 @media (max-width: 760px) {
-  .study-body-section[data-collapsible="true"] { margin-top: 23px; border: 1px solid var(--color-border); border-radius: 4px; }
-  .study-app .study-body-section[data-collapsible="true"] > .study-section-heading { align-items: center; gap: 8px; margin: 0; padding-left: 14px; }
-  .study-app .study-body-section[data-collapsible="true"] h2 { font-size: 12px; font-weight: 500; }
-  .study-body-toggle { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; min-height: 44px; padding: 10px 14px; border: 0; color: var(--color-text-secondary); background: transparent; font: 12px var(--font-body); cursor: pointer; }
-  .study-body-toggle[aria-expanded="true"] > span:last-child { transform: rotate(180deg); }
-  .study-body-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+  :is(.study-body-section, .study-status-section)[data-collapsible="true"] { margin-top: 23px; border: 1px solid var(--color-border); border-radius: 4px; }
+  .study-app :is(.study-body-section, .study-status-section)[data-collapsible="true"] > .study-section-heading { align-items: center; gap: 8px; margin: 0; padding-left: 14px; }
+  .study-app :is(.study-body-section, .study-status-section)[data-collapsible="true"] h2 { font-size: 12px; font-weight: 500; }
+  .study-disclosure-toggle { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; min-height: 44px; padding: 10px 14px; border: 0; color: var(--color-text-secondary); background: transparent; font: 12px var(--font-body); cursor: pointer; }
+  .study-disclosure-toggle[aria-expanded="true"] > span:last-child { transform: rotate(180deg); }
+  .study-disclosure-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
   .study-body-section[data-collapsible="true"] > #study-body-content { padding: 0 14px 14px; }
   .study-body-section[data-collapsible="true"] > #study-ai-status { margin: 0; padding: 0 14px 12px; }
+  .study-status-section > #study-status-content { padding: 0 14px 14px; }
+  .study-app #study-status-content select { min-height: 44px; font-size: 16px; }
 }

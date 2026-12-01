@@ -152,6 +152,7 @@ test('mock AI stays a preview until explicit application opens the draft and kee
   });
   await page.goto(PAGE); await expect(page.locator('#study-auth')).toContainText('账户已连接');
   await page.locator('[name="field:problem"]').fill('SYNTHETIC QUESTION: 未运行实验');
+  await page.locator('#study-status-toggle').click();
   await page.locator('[name="learningStatus"]').selectOption('introduced');
   await page.locator('[name="reviewStatus"]').selectOption('pending');
   await page.locator('[name="visibility"]').selectOption('pending');

@@ -115,6 +115,24 @@ function initWorkbench(app: HTMLElement) {
   }
   bodyToggle.addEventListener('click', () => { recordBodyExpanded = !recordBodyExpanded; updateBodyLayout(); });
   mobileLibrary.addEventListener('change', updateBodyLayout);
+  const statusSection = $('#study-status-section');
+  const statusToggle = $<HTMLButtonElement>('#study-status-toggle');
+  const statusContent = $('#study-status-content');
+  let statusExpanded = false;
+  function updateStatusLayout() {
+    const expanded = !mobileLibrary.matches || statusExpanded;
+    const focusInside = statusContent.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === statusToggle;
+    statusSection.dataset.collapsible = String(mobileLibrary.matches);
+    statusToggle.hidden = !mobileLibrary.matches;
+    statusToggle.setAttribute('aria-expanded', String(expanded));
+    $('#study-status-toggle-label').textContent = expanded ? '收起' : '展开';
+    statusContent.hidden = !expanded;
+    if (!expanded && focusInside) statusToggle.focus({ preventScroll: true });
+    else if (!mobileLibrary.matches && focusOnToggle) statusContent.querySelector('select')?.focus({ preventScroll: true });
+  }
+  statusToggle.addEventListener('click', () => { statusExpanded = !statusExpanded; updateStatusLayout(); });
+  mobileLibrary.addEventListener('change', updateStatusLayout);
   $<HTMLDialogElement>('#study-ai-dialog').addEventListener('close', () => {
     if (bodyContent.hidden) bodyToggle.focus({ preventScroll: true });
     else if (!aiApplied) $('#study-organize').focus({ preventScroll: true });
@@ -825,6 +843,7 @@ function initWorkbench(app: HTMLElement) {
   fill(initial);
   updateSupplementLayout();
   updateMoreLayout();
+  updateStatusLayout();
   revealHashImport();
   load();
 }
