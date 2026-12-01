@@ -25,7 +25,7 @@ function reconnect(label:string){
 }
 function pause(){
   generation++;active?.abort();active=null;resetPrivateView();
-  if(message)message.textContent='返回此页时将重新核对账户，再读取已保存记录。';
+  if(message)message.textContent='返回后重新读取账户记录。';
 }
 async function load(){
   if(!title||!message||!action||!target)return;
@@ -40,7 +40,7 @@ async function load(){
   };
   try{
     const auth=await request('/api/auth/me');
-    if(!auth.user){title.textContent='为真实的学习过程留一个位置';message.textContent='登录后保存私人草稿，在同一账户下继续学习。当前也可打开学习记录填写与导出。';reconnect('登录后重新读取');return;}
+    if(!auth.user){title.textContent='从一条记录开始';message.textContent='登录后保存私人草稿；也可先填写并导出。';reconnect('登录后重新读取');return;}
     const owner=auth.user.userId;
     if(typeof owner!=='string'||!owner.trim())throw Error('账户身份无效');
     const all:unknown[]=[],seen=new Set<string>();let cursor='';
@@ -54,8 +54,8 @@ async function load(){
     const fresh=await request('/api/auth/me');
     if(fresh.user?.userId!==owner)throw Error('账户已变化');
     const records=readDeskRecords(all);action.textContent='写学习记录';
-    if(!records.length){title.textContent='还没有可显示的学习记录';message.textContent='可以新建一条真实记录。重复标识或格式异常的条目不会用于生成下一项任务；已有记录仍可在工作台核对。';return;}
-    title.textContent=`可继续查看 ${records.length} 条学习记录`;message.textContent='最近更新的可读取记录；学习状态以你的自评和具体证据为准。';
+    if(!records.length){title.textContent='还没有可显示的学习记录';message.textContent='新建记录，或在工作台核对暂不可读取的条目。';return;}
+    title.textContent=`可继续查看 ${records.length} 条学习记录`;message.textContent='最近更新';
     for(const item of records.slice(0,3)){const link=document.createElement('a');link.href=`/learning/records/?id=${item.id}`;link.textContent=`${item.title} →`;target.append(link);}
     const catalog=readPracticeCatalog({version:'linear-static-v1',cases:linearStaticBenchmarks.map(item=>({...item,href:`/cases/benchmarks/${item.slug}/`}))});
     if(!catalog.ok)return;const task=chooseDeskTask(all,catalog.value);if(!task)return;
@@ -64,7 +64,7 @@ async function load(){
     const badge=document.getElementById('next-task-badge');if(badge)badge.textContent='待你执行';
   }catch{
     if(current!==generation)return;
-    resetPrivateView();title.textContent='暂时无法读取学习记录';message.textContent='账户或存储服务未就绪，请稍后重试。你仍可打开学习记录填写或导出，已有记录不会被替换为示例数据。';reconnect('重试读取');
+    resetPrivateView();title.textContent='暂时无法读取学习记录';message.textContent='读取失败，请重试；仍可填写并导出记录。';reconnect('重试读取');
   }finally{clearTimeout(timeout);if(current===generation)active=null;}
 }
 if(title&&message&&action&&target){

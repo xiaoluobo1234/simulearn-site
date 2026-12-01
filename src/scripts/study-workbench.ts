@@ -61,6 +61,14 @@ function initWorkbench(app: HTMLElement) {
   const backupFile = $<HTMLInputElement>('#study-backup-file');
   const backupPreview = $('#study-backup-preview');
   const backupApply = $<HTMLButtonElement>('#study-backup-apply');
+  function revealImport(id: 'study-result-import' | 'study-backup-import') {
+    $<HTMLDetailsElement>(`#${id}`).open = true;
+  }
+  function revealHashImport() {
+    const id = location.hash.slice(1);
+    if (id === 'study-result-import' || id === 'study-backup-import') revealImport(id);
+  }
+  window.addEventListener('hashchange', revealHashImport);
   let backupGeneration = 0;
   let backupReading = false;
   let backupDraft: StudyBackupDraft | null = null;
@@ -85,6 +93,7 @@ function initWorkbench(app: HTMLElement) {
   async function showRetainedArchive(item: Item) {
     const generation = ++archiveGeneration;
     retainedArchive = null;
+    $('#study-backup-badge').hidden = true;
     const original = item.fields[STUDY_BACKUP_ARCHIVE_FIELD];
     $('#study-backup-retained').hidden = !original;
     $('#study-backup-retained-original').textContent = original || '';
@@ -95,6 +104,7 @@ function initWorkbench(app: HTMLElement) {
     if (generation !== archiveGeneration) return;
     if (!checked.ok) { $('#study-backup-retained-summary').textContent = '归档格式无法核对；原文仍保留并可随主 JSON 导出，未自动绑定或建库。'; return; }
     retainedArchive = checked.value;
+    $('#study-backup-badge').hidden = checked.value.references.length === 0;
     $('#study-backup-retained-summary').textContent = `保留 ${checked.value.imports.length} 次备份来源、${checked.value.references.length} 份未绑定资料/笔记快照、${checked.value.unresolved.length} 个缺失引用。旧 ID 只作为来源声明，不会自动关联当前账户。`;
     $<HTMLButtonElement>('#study-backup-download-snapshots').disabled = false;
   }
@@ -193,6 +203,7 @@ function initWorkbench(app: HTMLElement) {
     $('#study-ai-status').textContent = '';
     const retained = $('#study-result-retained');
     retained.hidden = item.kind !== 'record' || !item.fields.csvResultOriginal;
+    $('#study-result-badge').hidden = retained.hidden;
     $('#study-result-retained-metadata').textContent = item.fields.csvResultMetadata || '';
     $('#study-result-retained-original').textContent = item.fields.csvResultOriginal || '';
     void showRetainedArchive(item);
@@ -214,7 +225,7 @@ function initWorkbench(app: HTMLElement) {
       if (!items[refKind].length) {
         const empty = document.createElement('p');
         empty.className = 'study-muted';
-        empty.textContent = loaded ? `暂无${labels[refKind]}。切换上方标签新建后，可在这里关联。` : '登录并读取内容后，可选择已有条目。';
+        empty.textContent = loaded ? `暂无${labels[refKind]}，可在上方标签中新建。` : '登录后选择已有条目。';
         container.append(empty);
       }
       items[refKind].filter(item => item.id !== current.id).forEach(item => {
@@ -247,7 +258,7 @@ function initWorkbench(app: HTMLElement) {
       const heading = document.createElement('strong');
       heading.textContent = query || filter ? '没有匹配的内容' : loaded ? `第一条${labels[kind]}，从这里开始` : '你的记录，从这里开始';
       const text = document.createElement('p');
-      text.textContent = query || filter ? '试试其他关键词或审核状态。' : kind === 'record' ? '一次真实的问题、一段报错或一个还没想明白的地方，都值得留下。' : '保存原始来源与自己的理解，再在学习记录中引用。';
+      text.textContent = query || filter ? '试试其他关键词或状态。' : kind === 'record' ? '写下第一个问题。' : '新建后可在学习记录中引用。';
       empty.append(mark, heading, text); container.append(empty);
     }
     matches.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).forEach(item => {
@@ -402,7 +413,7 @@ function initWorkbench(app: HTMLElement) {
       const owner = session.user?.userId || '';
       if (!owner) {
         userId = ''; loaded = false; items = { record: [], source: [], note: [] };
-        auth.replaceChildren(document.createTextNode('登录后，记录将保存到你的账户并可跨设备读取。当前可填写、复制提示词和导出；尚未保存的输入只留在此页。 '));
+        auth.replaceChildren(document.createTextNode('登录后可保存到账户并跨设备读取。当前输入仅留在此页，可先导出。 '));
         const link = document.createElement('a'); link.href = '/login'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '在新标签页登录 ↗'; auth.append(link);
         auth.append(document.createTextNode(' '));
         const reconnect = document.createElement('button'); reconnect.type = 'button'; reconnect.className = 'study-text-button'; reconnect.textContent = '登录后重新读取'; reconnect.onclick = () => { if (!busy) load(); }; auth.append(reconnect);
@@ -423,7 +434,7 @@ function initWorkbench(app: HTMLElement) {
       userId = owner;
       results.forEach(([value, values]) => { items[value] = values; });
       loaded = true;
-      auth.textContent = '账户已连接 · 保存后可跨设备读取。每次修改都保留版本，原始记录默认私人。';
+      auth.textContent = '账户已连接 · 默认私人 · 保存后可跨设备读取';
       auth.classList.add('study-notice--success');
       renderList(); renderReferences();
       const requestedId = new URLSearchParams(location.search).get('id');
@@ -441,6 +452,7 @@ function initWorkbench(app: HTMLElement) {
   }
 
   resultFile.addEventListener('change', async () => {
+    revealImport('study-result-import');
     const file = resultFile.files?.[0];
     clearBackupPreview('已选择 Python 结果文件，旧备份预览已取消。');
     clearResultPreview();
@@ -489,6 +501,7 @@ function initWorkbench(app: HTMLElement) {
     $('#study-title').focus();
   });
   backupFile.addEventListener('change', async () => {
+    revealImport('study-backup-import');
     const file = backupFile.files?.[0];
     clearResultPreview('已选择工作台备份，旧 Python 文件预览已取消。');
     clearBackupPreview();
@@ -688,5 +701,6 @@ function initWorkbench(app: HTMLElement) {
   const initial = blank(kind);
   if (kind === 'record' && query.getAll('project').length === 1 && query.get('project') === 'csv-checker') { initial.fields.project = '工程参数与有限元结果 CSV 检查器'; $('[data-csv-import-project]').hidden = false; }
   fill(initial);
+  revealHashImport();
   load();
 }
