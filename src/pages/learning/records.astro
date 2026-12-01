@@ -49,7 +49,8 @@ const sourceFields = [
         </aside>
 
         <section class="study-editor" aria-label="内容编辑器">
-          <div class="study-import-tools" aria-label="导入与恢复">
+          <div class="study-editor-top"><span class="study-label" id="study-kind-label">新建学习记录</span><div class="study-editor-top-actions"><span id="study-save-state" class="study-save-state" role="status">尚未保存</span><button type="button" class="study-more-toggle" id="study-more-toggle" aria-expanded="false" aria-controls="study-import-tools" hidden><span>更多操作</span><span id="study-more-badge" class="study-import-badge" hidden>含导入来源</span><span aria-hidden="true">⌄</span></button></div></div>
+          <div class="study-import-tools" id="study-import-tools" aria-label="导入与恢复">
           <details id="study-result-import" class="study-result-import" aria-labelledby="study-result-title">
             <summary><span class="study-import-icon" aria-hidden="true">↥</span><span class="study-import-name"><span id="study-result-title">导入 Python 结果</span><span id="study-result-badge" class="study-import-badge" hidden>含结果来源</span></span><small>JSON · 30 KiB</small></summary>
             <div class="study-import-content">
@@ -92,7 +93,6 @@ const sourceFields = [
           </details>
           </div>
           <form id="study-form" novalidate>
-            <div class="study-editor-top"><span class="study-label" id="study-kind-label">新建学习记录</span><span id="study-save-state" class="study-save-state" role="status">尚未保存</span></div>
             <label class="study-title-label"><span class="study-sr-only">标题</span><input name="title" id="study-title" class="study-title-input" maxlength="200" placeholder="给这次学习一个具体的标题" /></label>
 
             <div class="study-record-section" data-section="record">

@@ -71,6 +71,11 @@
       "date": "2026-12-02",
       "decision": "On mobile, use a compact workbench title bar and collapse settled empty libraries; keep search feedback, errors and keyboard access available. Preserve the desktop layout.",
       "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Put mobile result import and backup restoration behind More actions in the editor status row, while keeping the desktop entry points and file preview behavior.",
+      "source": "User request in current chat"
     }
   ],
   "evidence": [

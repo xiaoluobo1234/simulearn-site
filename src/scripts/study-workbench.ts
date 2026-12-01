@@ -79,12 +79,40 @@ function initWorkbench(app: HTMLElement) {
   const backupFile = $<HTMLInputElement>('#study-backup-file');
   const backupPreview = $('#study-backup-preview');
   const backupApply = $<HTMLButtonElement>('#study-backup-apply');
+  const moreToggle = $<HTMLButtonElement>('#study-more-toggle');
+  const importTools = $('#study-import-tools');
+  let moreExpanded = false;
+  function updateMoreLayout() {
+    const expanded = !mobileLibrary.matches || moreExpanded;
+    const focusInside = importTools.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === moreToggle;
+    moreToggle.hidden = !mobileLibrary.matches;
+    moreToggle.setAttribute('aria-expanded', String(expanded));
+    importTools.hidden = !expanded;
+    if (!expanded && focusInside) moreToggle.focus({ preventScroll: true });
+    else if (!mobileLibrary.matches && focusOnToggle) importTools.querySelector('summary')?.focus({ preventScroll: true });
+  }
+  function updateMoreBadge() {
+    $('#study-more-badge').hidden = !((current?.kind === 'record' && current.fields.csvResultOriginal) || current?.fields[STUDY_BACKUP_ARCHIVE_FIELD]);
+  }
+  moreToggle.addEventListener('click', () => { moreExpanded = !moreExpanded; updateMoreLayout(); });
+  app.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobileLibrary.matches && moreExpanded && (event.target === moreToggle || importTools.contains(event.target as Node))) {
+      event.preventDefault(); moreExpanded = false; updateMoreLayout(); moreToggle.focus({ preventScroll: true });
+    }
+  });
+  mobileLibrary.addEventListener('change', updateMoreLayout);
   function revealImport(id: 'study-result-import' | 'study-backup-import') {
+    moreExpanded = true;
+    updateMoreLayout();
     $<HTMLDetailsElement>(`#${id}`).open = true;
   }
   function revealHashImport() {
     const id = location.hash.slice(1);
-    if (id === 'study-result-import' || id === 'study-backup-import') revealImport(id);
+    if (id === 'study-result-import' || id === 'study-backup-import') {
+      revealImport(id);
+      $(`#${id}`).scrollIntoView({ block: 'start' });
+    }
   }
   window.addEventListener('hashchange', revealHashImport);
   let backupGeneration = 0;
@@ -112,6 +140,7 @@ function initWorkbench(app: HTMLElement) {
     const generation = ++archiveGeneration;
     retainedArchive = null;
     $('#study-backup-badge').hidden = true;
+    updateMoreBadge();
     const original = item.fields[STUDY_BACKUP_ARCHIVE_FIELD];
     $('#study-backup-retained').hidden = !original;
     $('#study-backup-retained-original').textContent = original || '';
@@ -123,6 +152,7 @@ function initWorkbench(app: HTMLElement) {
     if (!checked.ok) { $('#study-backup-retained-summary').textContent = '归档格式无法核对；原文仍保留并可随主 JSON 导出，未自动绑定或建库。'; return; }
     retainedArchive = checked.value;
     $('#study-backup-badge').hidden = checked.value.references.length === 0;
+    updateMoreBadge();
     $('#study-backup-retained-summary').textContent = `保留 ${checked.value.imports.length} 次备份来源、${checked.value.references.length} 份未绑定资料/笔记快照、${checked.value.unresolved.length} 个缺失引用。旧 ID 只作为来源声明，不会自动关联当前账户。`;
     $<HTMLButtonElement>('#study-backup-download-snapshots').disabled = false;
   }
@@ -222,6 +252,7 @@ function initWorkbench(app: HTMLElement) {
     const retained = $('#study-result-retained');
     retained.hidden = item.kind !== 'record' || !item.fields.csvResultOriginal;
     $('#study-result-badge').hidden = retained.hidden;
+    updateMoreBadge();
     $('#study-result-retained-metadata').textContent = item.fields.csvResultMetadata || '';
     $('#study-result-retained-original').textContent = item.fields.csvResultOriginal || '';
     void showRetainedArchive(item);
@@ -726,6 +757,7 @@ function initWorkbench(app: HTMLElement) {
   const initial = blank(kind);
   if (kind === 'record' && query.getAll('project').length === 1 && query.get('project') === 'csv-checker') { initial.fields.project = '工程参数与有限元结果 CSV 检查器'; $('[data-csv-import-project]').hidden = false; }
   fill(initial);
+  updateMoreLayout();
   revealHashImport();
   load();
 }
