@@ -65,23 +65,26 @@ function initWorkbench(app: HTMLElement) {
   const supplementFields = $('#study-supplement-fields');
   const supplementSummary = supplement.querySelector('summary')!;
   const recordMeta = $<HTMLElement>('[data-section="record"] .study-meta-grid');
-  const learningDate = $<HTMLInputElement>('[name="field:date"]').closest('label')!;
+  const supplementalFields = ['date', 'uncertainties', 'evidence'].map(name => $<FieldControl>(`[name="field:${name}"]`).closest('label')!);
   const metaHome = document.createComment('Record metadata position');
-  const dateHome = document.createComment('Learning date position');
   recordMeta.before(metaHome);
-  learningDate.before(dateHome);
+  const supplementalHomes = supplementalFields.map(field => {
+    const home = document.createComment('Supplemental field position');
+    field.before(home);
+    return home;
+  });
   function updateSupplementLayout() {
     const focused = document.activeElement;
-    const fieldFocused = recordMeta.contains(focused) || learningDate.contains(focused);
+    const fieldFocused = recordMeta.contains(focused) || supplementalFields.some(field => field.contains(focused));
     const summaryFocused = focused === supplementSummary;
     if (mobileLibrary.matches) {
-      supplementFields.append(recordMeta, learningDate);
+      supplementFields.append(recordMeta, ...supplementalFields);
       supplement.hidden = false;
       if (fieldFocused && !supplement.open) supplementSummary.focus({ preventScroll: true });
       else if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     } else {
       metaHome.after(recordMeta);
-      dateHome.after(learningDate);
+      supplementalFields.forEach((field, index) => supplementalHomes[index].after(field));
       supplement.hidden = true;
       if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
       else if (summaryFocused) recordMeta.querySelector('select')?.focus({ preventScroll: true });

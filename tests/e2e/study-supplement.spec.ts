@@ -2,7 +2,7 @@ import { expect, test, type Download, type Page } from '@playwright/test';
 
 const PAGE = '/learning/records/';
 const recordId = 'record-55555555-5555-4555-8555-555555555555';
-const fieldNames = ['field:recordType', 'field:project', 'field:date'];
+const fieldNames = ['field:recordType', 'field:project', 'field:date', 'field:uncertainties', 'field:evidence'];
 const writesByPage = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -59,6 +59,9 @@ test('mobile starts with the question, attempt and result before collapsed suppl
       await expect(supplement).toBeVisible(); await expect(supplement).toHaveJSProperty('open', false);
       await uniqueFields(page);
       for (const name of fieldNames) await expect(page.locator(`[name="${name}"]`)).toBeHidden();
+      const quickFields = page.locator('[data-section="record"] > .study-quick-grid > label');
+      await expect(quickFields).toHaveCount(3);
+      expect(await quickFields.evaluateAll(labels => labels.map(label => label.querySelector('[name]')?.getAttribute('name')))).toEqual(['field:problem', 'field:attempts', 'field:actualOutput']);
       const question = await page.locator('[name="field:problem"]').boundingBox();
       const attempt = await page.locator('[name="field:attempts"]').boundingBox();
       const result = await page.locator('[name="field:actualOutput"]').boundingBox();
@@ -104,7 +107,12 @@ test('native keyboard disclosure and desktop round trips preserve the open choic
 });
 
 test('API fields, unknown record types and edits export exactly across mobile and desktop layouts', async ({ page }) => {
-  const fields = { recordType: '  SYNTHETIC UNKNOWN TYPE  ', project: 'PRIVATE PROJECT\r\nORIGINAL LINE', date: ' 2026-10-25 ', body: 'SYNTHETIC SOFTWARE ACCEPTANCE ONLY' };
+  const fields = {
+    recordType: '  SYNTHETIC UNKNOWN TYPE  ', project: 'PRIVATE PROJECT\r\nORIGINAL LINE', date: ' 2026-10-25 ',
+    uncertainties: 'PRIVATE ORIGINAL QUESTION\r\n<script>never execute</script>\r仍未解决',
+    evidence: 'https://example.invalid/synthetic-source\r\n<img src=x onerror="never_execute()">\r原始附件说明',
+    body: 'SYNTHETIC SOFTWARE ACCEPTANCE ONLY',
+  };
   const item = { id: recordId, kind: 'record', title: '合成账户记录：补充字段保留', fields, sourceIds: [], noteIds: [], learningStatus: 'not-started', reviewStatus: 'draft', visibility: 'private', revision: 3 };
   await page.route('**/api/auth/me', route => route.fulfill({ json: { ok: true, user: { userId: 'synthetic-supplement-owner' } } }));
   await page.route('**/api/study/items?*', route => route.fulfill({ json: { ok: true, items: new URL(route.request().url()).searchParams.get('kind') === 'record' ? [item] : [], cursor: null } }));
@@ -120,17 +128,29 @@ test('API fields, unknown record types and edits export exactly across mobile an
   await supplement.locator(':scope > summary').click();
   await page.locator('[name="field:project"]').fill('EDITED SYNTHETIC PROJECT');
   await date.fill('2026-10-26');
+  const uncertainties = 'EDITED QUESTION\n<script>still plain text</script>\n仍待核对';
+  const evidence = 'https://example.invalid/edited-source\n<img src=x onerror="never_execute()">\n第二条来源';
+  await page.locator('[name="field:uncertainties"]').fill(uncertainties);
+  await page.locator('[name="field:evidence"]').fill(evidence);
+  await expect(page.locator('#study-supplement script, #study-supplement img')).toHaveCount(0);
   await supplement.locator(':scope > summary').click();
-  const expected = { ...fields, project: 'EDITED SYNTHETIC PROJECT', date: '2026-10-26' };
+  const expected = { ...fields, project: 'EDITED SYNTHETIC PROJECT', date: '2026-10-26', uncertainties, evidence };
   expect((await exported(page)).item.fields).toEqual(expected);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(supplement).toBeHidden();
   const dateBox = await date.boundingBox(), problemBox = await page.locator('[name="field:problem"]').boundingBox();
   expect(dateBox).not.toBeNull(); expect(problemBox).not.toBeNull(); expect(dateBox!.y).toBeLessThan(problemBox!.y);
+  const desktopQuickFields = page.locator('[data-section="record"] > .study-quick-grid > label');
+  await expect(desktopQuickFields).toHaveCount(6);
+  expect(await desktopQuickFields.evaluateAll(labels => labels.map(label => label.querySelector('[name]')?.getAttribute('name')))).toEqual(['field:date', 'field:problem', 'field:attempts', 'field:actualOutput', 'field:uncertainties', 'field:evidence']);
+  await expect(page.locator('[name="field:uncertainties"]')).toHaveValue(uncertainties);
+  await expect(page.locator('[name="field:evidence"]')).toHaveValue(evidence);
   await uniqueFields(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(supplement).toHaveJSProperty('open', false);
   expect((await exported(page)).item.fields).toEqual(expected);
+  await expect(page.locator('[name="field:uncertainties"]')).toBeHidden();
+  await expect(page.locator('[name="field:evidence"]')).toBeHidden();
   await uniqueFields(page);
 });
 
@@ -140,12 +160,16 @@ test('source and note editors stay isolated and a closed supplement never bypass
   await supplement.locator(':scope > summary').click();
   await page.locator('[name="field:project"]').fill('PRIVATE RECORD PROJECT');
   await page.locator('[name="field:date"]').fill('2026-10-24');
+  await page.locator('[name="field:uncertainties"]').fill('PRIVATE RECORD QUESTION\n仍未解决');
+  await page.locator('[name="field:evidence"]').fill('PRIVATE RECORD EVIDENCE\nhttps://example.invalid/private');
   await page.locator('#study-title').fill('PRIVATE UNSAVED RECORD');
   await supplement.locator(':scope > summary').click();
   await confirmAction(page, () => page.locator('[data-kind="source"]').click(), false);
   await expect(page.locator('[data-kind="record"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#study-title')).toHaveValue('PRIVATE UNSAVED RECORD');
   await expect(page.locator('[name="field:project"]')).toHaveValue('PRIVATE RECORD PROJECT');
+  await expect(page.locator('[name="field:uncertainties"]')).toHaveValue('PRIVATE RECORD QUESTION\n仍未解决');
+  await expect(page.locator('[name="field:evidence"]')).toHaveValue('PRIVATE RECORD EVIDENCE\nhttps://example.invalid/private');
   await expect(supplement).toHaveJSProperty('open', false);
   await confirmAction(page, () => page.locator('[data-kind="source"]').click(), true);
   await expect(supplement).toBeHidden();
@@ -154,6 +178,7 @@ test('source and note editors stay isolated and a closed supplement never bypass
   const source = await exported(page);
   expect(source.item.kind).toBe('source'); expect(source.item.fields.project).toBe('SOURCE PROJECT ONLY');
   expect(source.item.fields).not.toHaveProperty('recordType'); expect(source.item.fields).not.toHaveProperty('date');
+  expect(source.item.fields).not.toHaveProperty('uncertainties'); expect(source.item.fields).not.toHaveProperty('evidence');
   await confirmAction(page, () => page.locator('[data-kind="note"]').click(), true);
   await expect(supplement).toBeHidden();
   await page.locator('#study-title').fill('SYNTHETIC NOTE');
@@ -161,15 +186,23 @@ test('source and note editors stay isolated and a closed supplement never bypass
   const note = await exported(page);
   expect(note.item.kind).toBe('note'); expect(note.item.fields.project).toBe('NOTE PROJECT ONLY');
   expect(note.item.fields).not.toHaveProperty('recordType'); expect(note.item.fields).not.toHaveProperty('date');
+  expect(note.item.fields).not.toHaveProperty('uncertainties'); expect(note.item.fields).not.toHaveProperty('evidence');
   await confirmAction(page, () => page.locator('[data-kind="record"]').click(), true);
   await expect(supplement).toBeVisible(); await expect(supplement).toHaveJSProperty('open', false);
   await expect(page.locator('[name="field:project"]')).toHaveValue('');
   await expect(page.locator('[name="field:date"]')).toHaveValue('');
   await expect(page.locator('[name="field:recordType"]')).toHaveValue('学习过程');
+  await expect(page.locator('[name="field:uncertainties"]')).toHaveValue('');
+  await expect(page.locator('[name="field:evidence"]')).toHaveValue('');
 });
 
-test('a restored backup keeps all three fields in a closed supplement and exports without saving to an account', async ({ page }) => {
-  const fields = { recordType: 'SYNTHETIC BACKUP CUSTOM TYPE', project: '  ORIGINAL BACKUP PROJECT  ', date: '2026-10-20', body: 'SYNTHETIC BACKUP BODY' };
+test('a restored backup keeps all five fields in a closed supplement and exports without saving to an account', async ({ page }) => {
+  const fields = {
+    recordType: 'SYNTHETIC BACKUP CUSTOM TYPE', project: '  ORIGINAL BACKUP PROJECT  ', date: '2026-10-20',
+    uncertainties: 'BACKUP QUESTION\r\n<script>never execute</script>\r保留原始问题',
+    evidence: 'https://example.invalid/backup-source\r\n<img src=x onerror="never_execute()">\r保留原始来源',
+    body: 'SYNTHETIC BACKUP BODY',
+  };
   const main = { kind: 'record', title: '合成备份：补充字段', fields, sourceIds: [], noteIds: [], learningStatus: 'independent', reviewStatus: 'reviewed', visibility: 'public' };
   await page.goto(PAGE);
   await expect(page.locator('#study-supplement')).toHaveJSProperty('open', false);

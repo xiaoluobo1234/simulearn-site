@@ -81,6 +81,11 @@
       "date": "2026-12-02",
       "decision": "On mobile, keep problem, attempts and output ahead of optional record type, project and learning date, using a collapsed Supplement section. Reuse the same form controls and restore their desktop positions.",
       "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "Limit the mobile primary record fields to problem, attempts and output. Keep uncertainties and evidence with the existing supplemental metadata, preserving the field values and original desktop order.",
+      "source": "User request in current chat"
     }
   ],
   "evidence": [
