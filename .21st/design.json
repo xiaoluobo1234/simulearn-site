@@ -76,6 +76,11 @@
       "date": "2026-12-02",
       "decision": "Put mobile result import and backup restoration behind More actions in the editor status row, while keeping the desktop entry points and file preview behavior.",
       "source": "User request in current chat"
+    },
+    {
+      "date": "2026-12-02",
+      "decision": "On mobile, keep problem, attempts and output ahead of optional record type, project and learning date, using a collapsed Supplement section. Reuse the same form controls and restore their desktop positions.",
+      "source": "User request in current chat"
     }
   ],
   "evidence": [

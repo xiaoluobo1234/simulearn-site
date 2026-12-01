@@ -223,3 +223,10 @@
   .study-editor-top-actions { gap: 6px; }
   .study-more-toggle .study-import-badge { padding: 1px 4px; }
 }
+/* Optional record metadata follows the core writing fields on phones. */
+@media (max-width: 760px) {
+  .study-supplement-fields { display: grid; gap: 14px; padding: 14px; }
+  .study-app .study-supplement .study-meta-grid { margin-top: 0; }
+  .study-app .study-supplement input, .study-app .study-supplement select { min-height: 44px; font-size: 16px; }
+  .study-app [data-section="record"] .study-field > span > i { display: none; }
+}

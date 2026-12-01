@@ -61,6 +61,33 @@ function initWorkbench(app: HTMLElement) {
   }
   libraryToggle.addEventListener('click', () => { libraryExpanded = libraryContent.hidden; updateLibraryLayout(); });
   mobileLibrary.addEventListener('change', updateLibraryLayout);
+  const supplement = $<HTMLDetailsElement>('#study-supplement');
+  const supplementFields = $('#study-supplement-fields');
+  const supplementSummary = supplement.querySelector('summary')!;
+  const recordMeta = $<HTMLElement>('[data-section="record"] .study-meta-grid');
+  const learningDate = $<HTMLInputElement>('[name="field:date"]').closest('label')!;
+  const metaHome = document.createComment('Record metadata position');
+  const dateHome = document.createComment('Learning date position');
+  recordMeta.before(metaHome);
+  learningDate.before(dateHome);
+  function updateSupplementLayout() {
+    const focused = document.activeElement;
+    const fieldFocused = recordMeta.contains(focused) || learningDate.contains(focused);
+    const summaryFocused = focused === supplementSummary;
+    if (mobileLibrary.matches) {
+      supplementFields.append(recordMeta, learningDate);
+      supplement.hidden = false;
+      if (fieldFocused && !supplement.open) supplementSummary.focus({ preventScroll: true });
+      else if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    } else {
+      metaHome.after(recordMeta);
+      dateHome.after(learningDate);
+      supplement.hidden = true;
+      if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      else if (summaryFocused) recordMeta.querySelector('select')?.focus({ preventScroll: true });
+    }
+  }
+  mobileLibrary.addEventListener('change', updateSupplementLayout);
   let versions: Item[] = [];
   let selectedVersion: Item | null = null;
   let aiTarget: string | undefined;
@@ -757,6 +784,7 @@ function initWorkbench(app: HTMLElement) {
   const initial = blank(kind);
   if (kind === 'record' && query.getAll('project').length === 1 && query.get('project') === 'csv-checker') { initial.fields.project = '工程参数与有限元结果 CSV 检查器'; $('[data-csv-import-project]').hidden = false; }
   fill(initial);
+  updateSupplementLayout();
   updateMoreLayout();
   revealHashImport();
   load();
