@@ -40,10 +40,12 @@ const sourceFields = [
 
       <div class="study-columns">
         <aside class="study-library" aria-label="我的内容">
-          <div class="study-library-heading"><h2 id="study-list-title">我的学习记录</h2><button class="study-icon-button" type="button" id="study-new" aria-label="新建学习记录" title="新建">＋</button></div>
+          <div class="study-library-heading"><h2 id="study-list-title">我的学习记录</h2><div class="study-library-actions"><button class="study-library-toggle" type="button" id="study-library-toggle" aria-controls="study-library-content" aria-expanded="true" hidden><span>收起列表</span><span aria-hidden="true">⌃</span></button><button class="study-icon-button" type="button" id="study-new" aria-label="新建学习记录" title="新建">＋</button></div></div>
+          <div id="study-library-content" class="study-library-content">
           <label class="study-search"><span>⌕</span><input id="study-search" type="search" placeholder="搜索问题、标题或内容" aria-label="搜索内容" /></label>
           <label class="study-filter-label"><span class="study-sr-only">筛选审核状态</span><select id="study-filter" aria-label="筛选审核状态"><option value="">全部状态</option><option value="draft">草稿</option><option value="pending">待复核</option><option value="reviewed">已核对</option></select></label>
           <div id="study-list" class="study-item-list" aria-live="polite"><p class="study-muted">正在加载…</p></div>
+          </div>
         </aside>
 
         <section class="study-editor" aria-label="内容编辑器">

@@ -43,6 +43,24 @@ function initWorkbench(app: HTMLElement) {
   let busy = false;
   let loading = false;
   let loaded = false;
+  let libraryState: 'loading' | 'anonymous' | 'ready' | 'error' = 'loading';
+  let libraryExpanded: boolean | null = null;
+  const mobileLibrary = window.matchMedia('(max-width: 760px)');
+  const libraryToggle = $<HTMLButtonElement>('#study-library-toggle');
+  const libraryContent = $('#study-library-content');
+  function updateLibraryLayout() {
+    const filtered = Boolean($<HTMLInputElement>('#study-search').value.trim() || $<HTMLSelectElement>('#study-filter').value);
+    const empty = !filtered && (libraryState === 'anonymous' || libraryState === 'ready' && items[kind].length === 0);
+    const expanded = !mobileLibrary.matches || (libraryExpanded ?? !empty);
+    const moveFocus = !expanded && libraryContent.contains(document.activeElement);
+    libraryToggle.hidden = !mobileLibrary.matches;
+    libraryToggle.setAttribute('aria-expanded', String(expanded));
+    libraryToggle.querySelector('span')!.textContent = expanded ? '收起列表' : '展开列表';
+    libraryContent.hidden = !expanded;
+    if (moveFocus) libraryToggle.focus({ preventScroll: true });
+  }
+  libraryToggle.addEventListener('click', () => { libraryExpanded = libraryContent.hidden; updateLibraryLayout(); });
+  mobileLibrary.addEventListener('change', updateLibraryLayout);
   let versions: Item[] = [];
   let selectedVersion: Item | null = null;
   let aiTarget: string | undefined;
@@ -270,6 +288,7 @@ function initWorkbench(app: HTMLElement) {
       button.append(title, date, status);
       button.addEventListener('click', () => openItem(item)); container.append(button);
     });
+    updateLibraryLayout();
   }
 
   async function api(path: string, init: RequestInit = {}) {
@@ -405,13 +424,17 @@ function initWorkbench(app: HTMLElement) {
   async function load() {
     const generation = ++loadGeneration, revision = editorRevision;
     connecting = true;
+    libraryState = 'loading';
+    updateLibraryLayout();
     const auth = $('#study-auth');
+    auth.classList.remove('study-notice--success');
     auth.textContent = '正在核对登录状态…';
     try {
       const session = await api('/api/auth/me');
       if (generation !== loadGeneration) return;
       const owner = session.user?.userId || '';
       if (!owner) {
+        libraryState = 'anonymous';
         userId = ''; loaded = false; items = { record: [], source: [], note: [] };
         auth.replaceChildren(document.createTextNode('登录后可保存到账户并跨设备读取。当前输入仅留在此页，可先导出。 '));
         const link = document.createElement('a'); link.href = '/login'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '在新标签页登录 ↗'; auth.append(link);
@@ -434,6 +457,7 @@ function initWorkbench(app: HTMLElement) {
       userId = owner;
       results.forEach(([value, values]) => { items[value] = values; });
       loaded = true;
+      libraryState = 'ready';
       auth.textContent = '账户已连接 · 默认私人 · 保存后可跨设备读取';
       auth.classList.add('study-notice--success');
       renderList(); renderReferences();
@@ -444,6 +468,7 @@ function initWorkbench(app: HTMLElement) {
       }
     } catch (error) {
       if (generation !== loadGeneration) return;
+      libraryState = 'error';
       userId = ''; loaded = false; items = { record: [], source: [], note: [] };
       auth.replaceChildren(document.createTextNode(`暂时无法读取账户或记录：${(error as Error).message} `));
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'study-text-button'; retry.textContent = '重试读取'; retry.onclick = () => { if (!busy) load(); }; auth.append(retry);
