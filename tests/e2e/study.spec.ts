@@ -13,7 +13,8 @@ test('learning overview distinguishes proposed tasks from actual results on mobi
   await page.goto('/learning/');
   await expect(page.getByRole('heading', { name: /让每一次学习/ })).toBeVisible();
   await expect(page.getByText('项目状态 · 拟开展')).toBeVisible();
-  await expect(page.locator('tbody .waiting')).toHaveCount(4);
+  await expect(page.locator('.next-panel small')).toHaveText('拟开展');
+  await expect(page.locator('.learning-plan')).toHaveJSProperty('open', false);
   await expect(page.locator('#desk-message')).toContainText('登录后保存私人草稿');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '.wrangler/qa/learning-overview-mobile.png', fullPage: true });
