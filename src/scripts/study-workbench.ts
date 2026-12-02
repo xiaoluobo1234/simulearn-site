@@ -39,6 +39,11 @@ function initWorkbench(app: HTMLElement) {
   let busy = false;
   let loading = false;
   let loaded = false;
+  let editorRevision = 0;
+  let loadGeneration = 0;
+  let titleSnapshot = { original: '', rendered: '' };
+  const fieldSnapshots = new Map<FieldControl, { existed: boolean; original: string; rendered: string }>();
+  const observedValues = new WeakMap<FieldControl, string>();
   let libraryState: 'loading' | 'anonymous' | 'ready' | 'error' = 'loading';
   let libraryExpanded: boolean | null = null;
   const mobileLibrary = window.matchMedia('(max-width: 760px)');
@@ -49,11 +54,13 @@ function initWorkbench(app: HTMLElement) {
     const empty = !filtered && (libraryState === 'anonymous' || libraryState === 'ready' && items[kind].length === 0);
     const expanded = !mobileLibrary.matches || (libraryExpanded ?? !empty);
     const moveFocus = !expanded && libraryContent.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === libraryToggle;
     libraryToggle.hidden = !mobileLibrary.matches;
     libraryToggle.setAttribute('aria-expanded', String(expanded));
     libraryToggle.querySelector('span')!.textContent = expanded ? '收起列表' : '展开列表';
     libraryContent.hidden = !expanded;
     if (moveFocus) libraryToggle.focus({ preventScroll: true });
+    else if (!mobileLibrary.matches && focusOnToggle) $('#study-search').focus({ preventScroll: true });
   }
   libraryToggle.addEventListener('click', () => { libraryExpanded = libraryContent.hidden; updateLibraryLayout(); });
   mobileLibrary.addEventListener('change', updateLibraryLayout);
@@ -136,6 +143,7 @@ function initWorkbench(app: HTMLElement) {
   let versions: Item[] = [];
   let selectedVersion: Item | null = null;
   let aiTarget: string | undefined;
+  let aiRevision = -1;
   let aiApplied = false;
 
   function message(text: string, error = false) {
@@ -150,11 +158,29 @@ function initWorkbench(app: HTMLElement) {
 
   function markDirty() {
     if (loading) return;
+    ++editorRevision;
     dirty = true;
     $('#study-save-state').textContent = '有未保存的修改';
     $('#study-save-state').classList.add('is-dirty');
     updateSaveLabel();
     updateBodyBadge();
+  }
+
+  function controlValue(control: FieldControl) {
+    return control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type) ? String(control.checked) : control.value;
+  }
+
+  function rememberControls() {
+    form.querySelectorAll<FieldControl>('input, textarea, select').forEach(control => observedValues.set(control, controlValue(control)));
+  }
+
+  function editControl(event: Event) {
+    const control = event.target;
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement)) return;
+    const value = controlValue(control);
+    if (observedValues.get(control) === value) return;
+    observedValues.set(control, value);
+    markDirty();
   }
 
   function updateSaveLabel() {
@@ -163,24 +189,53 @@ function initWorkbench(app: HTMLElement) {
 
   function collect(): Item {
     const result: Item = { ...current, fields: { ...current.fields }, sourceIds: [], noteIds: [] };
-    result.title = $<HTMLInputElement>('#study-title').value.trim();
+    const title = $<HTMLInputElement>('#study-title').value;
+    result.title = title === titleSnapshot.rendered ? titleSnapshot.original : title.trim();
     const names = kind === 'record' ? 'field:' : `${kind}:`;
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]').forEach(control => {
-      if (control.name.startsWith(names) || control.name === 'field:body') result.fields[control.name.slice(control.name.indexOf(':') + 1)] = control.value;
+      if (control.name.startsWith(names) || control.name === 'field:body') {
+        const key = control.name.slice(control.name.indexOf(':') + 1), snapshot = fieldSnapshots.get(control);
+        if (snapshot && control.value === snapshot.rendered) {
+          if (snapshot.existed) result.fields[key] = snapshot.original;
+        } else result.fields[key] = control.value;
+      }
     });
     for (const status of ['learningStatus', 'reviewStatus', 'visibility'] as const) result[status] = (form.elements.namedItem(status) as HTMLSelectElement).value;
-    result.sourceIds = Array.from(app.querySelectorAll<HTMLInputElement>('[data-ref="source"]:checked')).map(input => input.value);
-    result.noteIds = Array.from(app.querySelectorAll<HTMLInputElement>('[data-ref="note"]:checked')).map(input => input.value);
+    result.sourceIds = collectReferences('source');
+    result.noteIds = collectReferences('note');
     return result;
   }
 
+  function collectReferences(refKind: 'source' | 'note') {
+    const controls = Array.from(app.querySelectorAll<HTMLInputElement>(`[data-ref="${refKind}"]`));
+    const renderedIds = new Set(controls.map(control => control.value));
+    const checkedIds = new Set(controls.filter(control => control.checked).map(control => control.value));
+    const original = refKind === 'source' ? current.sourceIds : current.noteIds;
+    return [...new Set([...original.filter(id => !renderedIds.has(id) || checkedIds.has(id)), ...checkedIds])];
+  }
+
   function fill(item: Item) {
+    ++editorRevision;
     loading = true;
     current = structuredClone(item);
     form.reset();
     $<HTMLInputElement>('#study-title').value = item.title;
+    titleSnapshot = { original: item.title, rendered: $<HTMLInputElement>('#study-title').value };
+    fieldSnapshots.clear();
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]').forEach(control => {
-      if (control.name.includes(':')) control.value = item.fields[control.name.split(':')[1]] || (control.name === 'field:executor' || control.name === 'field:reproduction' ? '未运行' : control.name === 'field:recordType' ? '学习过程' : '');
+      if (control.name.includes(':')) {
+        const key = control.name.split(':')[1], existed = Object.hasOwn(item.fields, key);
+        const original = existed ? item.fields[key] : '';
+        const rendered = existed ? original : control.name === 'field:executor' || control.name === 'field:reproduction' ? '未运行' : control.name === 'field:recordType' ? '学习过程' : '';
+        if (control instanceof HTMLSelectElement) {
+          control.querySelectorAll('option[data-preserved-value]').forEach(option => option.remove());
+          if (!Array.from(control.options).some(option => option.value === rendered)) {
+            const option = document.createElement('option'); option.value = rendered; option.textContent = rendered; option.dataset.preservedValue = ''; control.append(option);
+          }
+        }
+        control.value = rendered;
+        fieldSnapshots.set(control, { existed, original, rendered: control.value });
+      }
     });
     for (const status of ['learningStatus', 'reviewStatus', 'visibility'] as const) (form.elements.namedItem(status) as HTMLSelectElement).value = item[status];
     app.querySelectorAll<HTMLElement>('[data-section]').forEach(section => section.hidden = section.dataset.section !== kind);
@@ -201,6 +256,7 @@ function initWorkbench(app: HTMLElement) {
     updateSaveLabel();
     updateBodyLayout();
     updateStatusLayout();
+    rememberControls();
     loading = false;
   }
 
@@ -208,7 +264,7 @@ function initWorkbench(app: HTMLElement) {
     for (const refKind of ['source', 'note'] as const) {
       const container = $(`#study-${refKind}-refs`);
       const selected = !loading && dirty && container.querySelector('input')
-        ? Array.from(container.querySelectorAll<HTMLInputElement>('input:checked')).map(input => input.value)
+        ? collectReferences(refKind)
         : refKind === 'source' ? current.sourceIds : current.noteIds;
       container.replaceChildren();
       if (!items[refKind].length) {
@@ -224,6 +280,7 @@ function initWorkbench(app: HTMLElement) {
         input.dataset.ref = refKind;
         input.value = item.id!;
         input.checked = selected.includes(item.id!);
+        observedValues.set(input, controlValue(input));
         const text = document.createElement('span');
         text.textContent = item.title;
         label.append(input, text);
@@ -304,6 +361,7 @@ function initWorkbench(app: HTMLElement) {
   }
 
   function switchKind(nextKind: Kind) {
+    ++editorRevision;
     kind = nextKind;
     app.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(tab => { const active = tab.dataset.kind === kind; tab.classList.toggle('is-active', active); tab.setAttribute('aria-selected', String(active)); });
     $('#study-list-title').textContent = `我的${labels[kind]}`;
@@ -314,7 +372,7 @@ function initWorkbench(app: HTMLElement) {
     if (busy) return false;
     if (!userId) { message('请先登录再保存。你也可以导出当前内容作为本地备份。', true); return false; }
     const item = override || collect();
-    if (!item.title) { message('请先填写一个具体的标题。', true); $<HTMLInputElement>('#study-title').focus(); return false; }
+    if (!item.title.trim()) { message('请先填写一个具体的标题。', true); $<HTMLInputElement>('#study-title').focus(); return false; }
     if (item.visibility === 'public' && !publicConfirmed) { message('请通过“预览公开稿”重新核对本次公开内容，或将公开状态改为私人后保存。', true); return false; }
     busy = true;
     form.inert = true;
@@ -365,6 +423,7 @@ function initWorkbench(app: HTMLElement) {
   }
 
   async function load() {
+    const generation = ++loadGeneration, revision = editorRevision;
     libraryState = 'loading';
     updateLibraryLayout();
     const auth = $('#study-auth');
@@ -372,6 +431,7 @@ function initWorkbench(app: HTMLElement) {
     auth.textContent = '正在核对登录状态…';
     try {
       const session = await api('/api/auth/me');
+      if (generation !== loadGeneration) return;
       userId = session.user?.userId || '';
       if (!userId) {
         libraryState = 'anonymous';
@@ -390,6 +450,7 @@ function initWorkbench(app: HTMLElement) {
         } while (cursor);
         return [value, collected] as const;
       }));
+      if (generation !== loadGeneration) return;
       results.forEach(([value, values]) => { items[value] = values; });
       loaded = true;
       libraryState = 'ready';
@@ -397,11 +458,12 @@ function initWorkbench(app: HTMLElement) {
       auth.classList.add('study-notice--success');
       renderList(); renderReferences();
       const requestedId = new URLSearchParams(location.search).get('id');
-      if (requestedId && !dirty) {
+      if (requestedId && !dirty && editorRevision === revision) {
         const response = await api(`/api/study/items/${encodeURIComponent(requestedId)}`);
-        if (kinds.includes(response.item.kind)) { switchKind(response.item.kind); fill(response.item); }
+        if (generation === loadGeneration && !dirty && editorRevision === revision && kinds.includes(response.item.kind)) { switchKind(response.item.kind); fill(response.item); }
       }
     } catch (error) {
+      if (generation !== loadGeneration) return;
       libraryState = 'error';
       auth.replaceChildren(document.createTextNode(`暂时无法读取账户或记录：${(error as Error).message} `));
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'study-text-button'; retry.textContent = '重试读取'; retry.onclick = () => { if (!busy) load(); }; auth.append(retry);
@@ -410,8 +472,8 @@ function initWorkbench(app: HTMLElement) {
   }
 
   form.addEventListener('submit', event => { event.preventDefault(); save(); });
-  form.addEventListener('input', markDirty);
-  form.addEventListener('change', markDirty);
+  form.addEventListener('input', editControl);
+  form.addEventListener('change', editControl);
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   $('#study-search').addEventListener('input', renderList);
   $('#study-filter').addEventListener('change', renderList);
@@ -443,12 +505,14 @@ function initWorkbench(app: HTMLElement) {
     const raw = markdown(item);
     if (raw.length > 24000) { $('#study-ai-status').textContent = '本次材料超过在线整理的 24,000 字符限制。请缩短原始材料，或复制完整提示词在你使用的 AI 中整理。'; return; }
     aiTarget = current.id;
+    aiRevision = editorRevision;
     aiApplied = false;
     busy = true;
     $<HTMLButtonElement>('#study-organize').disabled = true;
     $('#study-ai-status').textContent = '正在根据本次记录生成建议，原始输入保持在编辑器中…';
     try {
       const data = await api('/api/study/organize', { method: 'POST', body: JSON.stringify({ raw }) });
+      if (aiRevision !== editorRevision || current.id !== aiTarget || kind !== 'record') { $('#study-ai-status').textContent = '编辑内容已变化，旧整理建议未应用。请按当前内容重新整理。'; return; }
       if (typeof data.draft !== 'string' || !data.draft.trim()) throw new Error('整理服务没有返回有效草稿。');
       $('#study-ai-raw').textContent = raw;
       $<HTMLTextAreaElement>('#study-ai-draft').value = data.draft;
@@ -458,11 +522,16 @@ function initWorkbench(app: HTMLElement) {
     finally { busy = false; $<HTMLButtonElement>('#study-organize').disabled = false; }
   });
   $('#study-apply-ai').addEventListener('click', () => {
-    if (current.id !== aiTarget || kind !== 'record') return;
+    if (current.id !== aiTarget || kind !== 'record' || aiRevision !== editorRevision) {
+      $('#study-ai-status').textContent = '编辑内容已变化，旧整理建议未应用。请按当前内容重新整理。';
+      $<HTMLDialogElement>('#study-ai-dialog').close();
+      return;
+    }
     $<HTMLTextAreaElement>('#study-body').value = $<HTMLTextAreaElement>('#study-ai-draft').value;
     (form.elements.namedItem('reviewStatus') as HTMLSelectElement).value = 'draft';
     (form.elements.namedItem('visibility') as HTMLSelectElement).value = 'private';
     markDirty();
+    rememberControls();
     recordBodyExpanded = true;
     updateBodyLayout();
     aiApplied = true;
