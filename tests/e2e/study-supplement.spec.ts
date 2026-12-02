@@ -196,4 +196,3 @@ test('source and note editors stay isolated and a closed supplement never bypass
   await expect(page.locator('[name="field:uncertainties"]')).toHaveValue('');
   await expect(page.locator('[name="field:evidence"]')).toHaveValue('');
 });
-
