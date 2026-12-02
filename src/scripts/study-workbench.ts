@@ -1,6 +1,7 @@
 import { ORGANIZE_PROMPT } from '../data/study-schema';
 
 type Kind = 'record' | 'source' | 'note';
+type FieldControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 interface Item {
   id?: string;
   kind: Kind;
@@ -38,9 +39,104 @@ function initWorkbench(app: HTMLElement) {
   let busy = false;
   let loading = false;
   let loaded = false;
+  let libraryState: 'loading' | 'anonymous' | 'ready' | 'error' = 'loading';
+  let libraryExpanded: boolean | null = null;
+  const mobileLibrary = window.matchMedia('(max-width: 760px)');
+  const libraryToggle = $<HTMLButtonElement>('#study-library-toggle');
+  const libraryContent = $('#study-library-content');
+  function updateLibraryLayout() {
+    const filtered = Boolean($<HTMLInputElement>('#study-search').value.trim() || $<HTMLSelectElement>('#study-filter').value);
+    const empty = !filtered && (libraryState === 'anonymous' || libraryState === 'ready' && items[kind].length === 0);
+    const expanded = !mobileLibrary.matches || (libraryExpanded ?? !empty);
+    const moveFocus = !expanded && libraryContent.contains(document.activeElement);
+    libraryToggle.hidden = !mobileLibrary.matches;
+    libraryToggle.setAttribute('aria-expanded', String(expanded));
+    libraryToggle.querySelector('span')!.textContent = expanded ? '收起列表' : '展开列表';
+    libraryContent.hidden = !expanded;
+    if (moveFocus) libraryToggle.focus({ preventScroll: true });
+  }
+  libraryToggle.addEventListener('click', () => { libraryExpanded = libraryContent.hidden; updateLibraryLayout(); });
+  mobileLibrary.addEventListener('change', updateLibraryLayout);
+  const supplement = $<HTMLDetailsElement>('#study-supplement');
+  const supplementFields = $('#study-supplement-fields');
+  const supplementSummary = supplement.querySelector('summary')!;
+  const recordMeta = $<HTMLElement>('[data-section="record"] .study-meta-grid');
+  const supplementalFields = ['date', 'uncertainties', 'evidence'].map(name => $<FieldControl>(`[name="field:${name}"]`).closest('label')!);
+  const metaHome = document.createComment('Record metadata position');
+  recordMeta.before(metaHome);
+  const supplementalHomes = supplementalFields.map(field => {
+    const home = document.createComment('Supplemental field position');
+    field.before(home);
+    return home;
+  });
+  function updateSupplementLayout() {
+    const focused = document.activeElement;
+    const fieldFocused = recordMeta.contains(focused) || supplementalFields.some(field => field.contains(focused));
+    const summaryFocused = focused === supplementSummary;
+    if (mobileLibrary.matches) {
+      supplementFields.append(recordMeta, ...supplementalFields);
+      supplement.hidden = false;
+      if (fieldFocused && !supplement.open) supplementSummary.focus({ preventScroll: true });
+      else if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    } else {
+      metaHome.after(recordMeta);
+      supplementalFields.forEach((field, index) => supplementalHomes[index].after(field));
+      supplement.hidden = true;
+      if (fieldFocused && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      else if (summaryFocused) recordMeta.querySelector('select')?.focus({ preventScroll: true });
+    }
+  }
+  mobileLibrary.addEventListener('change', updateSupplementLayout);
+  const bodySection = $('#study-body-section');
+  const bodyToggle = $<HTMLButtonElement>('#study-body-toggle');
+  const bodyContent = $('#study-body-content');
+  let recordBodyExpanded = false;
+  function updateBodyBadge() {
+    const hasContent = ['raw', 'body'].some(key => $<FieldControl>(`[name="field:${key}"]`).value.length > 0);
+    $('#study-body-content-badge').hidden = !mobileLibrary.matches || kind !== 'record' || !hasContent;
+  }
+  function updateBodyLayout() {
+    const collapsible = mobileLibrary.matches && kind === 'record';
+    const expanded = !collapsible || recordBodyExpanded;
+    const focusInside = bodyContent.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === bodyToggle;
+    bodySection.dataset.collapsible = String(collapsible);
+    bodyToggle.hidden = !collapsible;
+    bodyToggle.setAttribute('aria-expanded', String(expanded));
+    $('#study-body-toggle-label').textContent = expanded ? '收起' : '展开';
+    bodyContent.hidden = !expanded;
+    updateBodyBadge();
+    if (!expanded && focusInside) bodyToggle.focus({ preventScroll: true });
+    else if (!collapsible && focusOnToggle) $('#study-body').focus({ preventScroll: true });
+  }
+  bodyToggle.addEventListener('click', () => { recordBodyExpanded = !recordBodyExpanded; updateBodyLayout(); });
+  mobileLibrary.addEventListener('change', updateBodyLayout);
+  const statusSection = $('#study-status-section');
+  const statusToggle = $<HTMLButtonElement>('#study-status-toggle');
+  const statusContent = $('#study-status-content');
+  let statusExpanded = false;
+  function updateStatusLayout() {
+    const expanded = !mobileLibrary.matches || statusExpanded;
+    const focusInside = statusContent.contains(document.activeElement);
+    const focusOnToggle = document.activeElement === statusToggle;
+    statusSection.dataset.collapsible = String(mobileLibrary.matches);
+    statusToggle.hidden = !mobileLibrary.matches;
+    statusToggle.setAttribute('aria-expanded', String(expanded));
+    $('#study-status-toggle-label').textContent = expanded ? '收起' : '展开';
+    statusContent.hidden = !expanded;
+    if (!expanded && focusInside) statusToggle.focus({ preventScroll: true });
+    else if (!mobileLibrary.matches && focusOnToggle) statusContent.querySelector('select')?.focus({ preventScroll: true });
+  }
+  statusToggle.addEventListener('click', () => { statusExpanded = !statusExpanded; updateStatusLayout(); });
+  mobileLibrary.addEventListener('change', updateStatusLayout);
+  $<HTMLDialogElement>('#study-ai-dialog').addEventListener('close', () => {
+    if (bodyContent.hidden) bodyToggle.focus({ preventScroll: true });
+    else if (!aiApplied) $('#study-organize').focus({ preventScroll: true });
+  });
   let versions: Item[] = [];
   let selectedVersion: Item | null = null;
   let aiTarget: string | undefined;
+  let aiApplied = false;
 
   function message(text: string, error = false) {
     const target = $('#study-message');
@@ -58,6 +154,7 @@ function initWorkbench(app: HTMLElement) {
     $('#study-save-state').textContent = '有未保存的修改';
     $('#study-save-state').classList.add('is-dirty');
     updateSaveLabel();
+    updateBodyBadge();
   }
 
   function updateSaveLabel() {
@@ -102,6 +199,8 @@ function initWorkbench(app: HTMLElement) {
     renderReferences();
     renderList();
     updateSaveLabel();
+    updateBodyLayout();
+    updateStatusLayout();
     loading = false;
   }
 
@@ -115,7 +214,7 @@ function initWorkbench(app: HTMLElement) {
       if (!items[refKind].length) {
         const empty = document.createElement('p');
         empty.className = 'study-muted';
-        empty.textContent = loaded ? `暂无${labels[refKind]}。切换上方标签新建后，可在这里关联。` : '登录并读取内容后，可选择已有条目。';
+        empty.textContent = loaded ? `暂无${labels[refKind]}，可在上方标签中新建。` : '登录后选择已有条目。';
         container.append(empty);
       }
       items[refKind].filter(item => item.id !== current.id).forEach(item => {
@@ -148,7 +247,7 @@ function initWorkbench(app: HTMLElement) {
       const heading = document.createElement('strong');
       heading.textContent = query || filter ? '没有匹配的内容' : loaded ? `第一条${labels[kind]}，从这里开始` : '你的记录，从这里开始';
       const text = document.createElement('p');
-      text.textContent = query || filter ? '试试其他关键词或审核状态。' : kind === 'record' ? '一次真实的问题、一段报错或一个还没想明白的地方，都值得留下。' : '保存原始来源与自己的理解，再在学习记录中引用。';
+      text.textContent = query || filter ? '试试其他关键词或状态。' : kind === 'record' ? '写下第一个问题。' : '新建后可在学习记录中引用。';
       empty.append(mark, heading, text); container.append(empty);
     }
     matches.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).forEach(item => {
@@ -160,6 +259,7 @@ function initWorkbench(app: HTMLElement) {
       button.append(title, date, status);
       button.addEventListener('click', () => openItem(item)); container.append(button);
     });
+    updateLibraryLayout();
   }
 
   async function api(path: string, init: RequestInit = {}) {
@@ -265,13 +365,17 @@ function initWorkbench(app: HTMLElement) {
   }
 
   async function load() {
+    libraryState = 'loading';
+    updateLibraryLayout();
     const auth = $('#study-auth');
+    auth.classList.remove('study-notice--success');
     auth.textContent = '正在核对登录状态…';
     try {
       const session = await api('/api/auth/me');
       userId = session.user?.userId || '';
       if (!userId) {
-        auth.replaceChildren(document.createTextNode('登录后，记录将保存到你的账户并可跨设备读取。当前可填写、复制提示词和导出；尚未保存的输入只留在此页。 '));
+        libraryState = 'anonymous';
+        auth.replaceChildren(document.createTextNode('登录后可保存到账户并跨设备读取。当前输入仅留在此页，可先导出。 '));
         const link = document.createElement('a'); link.href = '/login'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '在新标签页登录 ↗'; auth.append(link);
         auth.append(document.createTextNode(' '));
         const reconnect = document.createElement('button'); reconnect.type = 'button'; reconnect.className = 'study-text-button'; reconnect.textContent = '登录后重新读取'; reconnect.onclick = () => { if (!busy) load(); }; auth.append(reconnect);
@@ -288,7 +392,8 @@ function initWorkbench(app: HTMLElement) {
       }));
       results.forEach(([value, values]) => { items[value] = values; });
       loaded = true;
-      auth.textContent = '账户已连接 · 保存后可跨设备读取。每次修改都保留版本，原始记录默认私人。';
+      libraryState = 'ready';
+      auth.textContent = '账户已连接 · 默认私人 · 保存后可跨设备读取';
       auth.classList.add('study-notice--success');
       renderList(); renderReferences();
       const requestedId = new URLSearchParams(location.search).get('id');
@@ -297,6 +402,7 @@ function initWorkbench(app: HTMLElement) {
         if (kinds.includes(response.item.kind)) { switchKind(response.item.kind); fill(response.item); }
       }
     } catch (error) {
+      libraryState = 'error';
       auth.replaceChildren(document.createTextNode(`暂时无法读取账户或记录：${(error as Error).message} `));
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'study-text-button'; retry.textContent = '重试读取'; retry.onclick = () => { if (!busy) load(); }; auth.append(retry);
       renderList(); renderReferences();
@@ -337,6 +443,7 @@ function initWorkbench(app: HTMLElement) {
     const raw = markdown(item);
     if (raw.length > 24000) { $('#study-ai-status').textContent = '本次材料超过在线整理的 24,000 字符限制。请缩短原始材料，或复制完整提示词在你使用的 AI 中整理。'; return; }
     aiTarget = current.id;
+    aiApplied = false;
     busy = true;
     $<HTMLButtonElement>('#study-organize').disabled = true;
     $('#study-ai-status').textContent = '正在根据本次记录生成建议，原始输入保持在编辑器中…';
@@ -356,7 +463,11 @@ function initWorkbench(app: HTMLElement) {
     (form.elements.namedItem('reviewStatus') as HTMLSelectElement).value = 'draft';
     (form.elements.namedItem('visibility') as HTMLSelectElement).value = 'private';
     markDirty();
+    recordBodyExpanded = true;
+    updateBodyLayout();
+    aiApplied = true;
     $<HTMLDialogElement>('#study-ai-dialog').close();
+    $('#study-body').focus({ preventScroll: true });
     message('建议已应用到编辑器，尚未保存。审核状态为草稿，公开状态为私人；学习状态保持你的选择。');
   });
 
@@ -415,5 +526,6 @@ function initWorkbench(app: HTMLElement) {
   const initial = blank(kind);
   if (kind === 'record' && query.get('project') === 'csv-checker') initial.fields.project = '工程参数与有限元结果 CSV 检查器（拟开展）';
   fill(initial);
+  updateSupplementLayout();
   load();
 }
